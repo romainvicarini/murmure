@@ -2,6 +2,20 @@
 
 Ce journal sert à reprendre la session plus tard. Les entrées les plus récentes sont en haut.
 
+## 2026-11-16 : étape 3 (replica-architect)
+
+- Point de validation 1 : feu vert de Romain. Ajout : **seulement français et anglais**. Matrice mise à jour : ligne STT passée en « FR + EN », détection automatique limitée à FR/EN et remontée en should.
+- Architecture écrite dans `replica/architecture.md`. Principaux choix :
+  - Electron + TS, electron-vite ;
+  - uiohook-napi (appui/relâche) et koffi (SendInput, app active) ;
+  - safeStorage pour les clés ;
+  - YAML/JSON/JSONL pour les données, pas de serveur ;
+  - transcription Groq par défaut, nettoyage par Claude ;
+  - en local : faster-whisper et Ollama.
+- Machine : Core Ultra 9 185H, 63 Go de RAM, Intel Arc, pas de NVIDIA. Ollama est déjà installé (qwen3:4b, qwen2.5:7b).
+- Coût estimé Groq + Haiku 5.5 : ≈ 0,07 à 0,09 $ par heure de dictée.
+- **⏸ Point de validation 2 : en attente.** Deux choix restent à faire par Romain : le modèle Claude et le raccourci par défaut.
+
 ## 2026-11-16 : étapes 1 et 2 (reverse-anything, replica-recon)
 
 - **Choix de la voie (`reverse-anything`).** La cible est un produit commercial tiers, donc on passe par la voie clean-room. Le périmètre est Windows 11, en commençant par la boucle principale.
@@ -14,6 +28,6 @@ Ce journal sert à reprendre la session plus tard. Les entrées les plus récent
 - **Compte de Romain sur l'original.** Pas utilisé pour l'instant : les pages publiques ont suffi pour la recon.
 - **⏸ Point de validation 1 : j'attends le feu vert de Romain.**
 
-## Prochaine étape
+## Prochaine étape (mise à jour)
 
 Lancer `replica-architect` une fois la recon validée, puis s'arrêter au point de validation 2.

@@ -2,7 +2,7 @@ feature,area,priority,original,clone,notes
 Raccourci global maintenu (appui = écoute / relâche = fin),boucle,must,yes,no,hook clavier bas niveau requis (keydown/keyup)
 Raccourci configurable avec détection de conflits,boucle,must,partial,no,original : configurable ; conflits non documentés
 Capture micro avec choix du périphérique,boucle,must,yes,no,
-Transcription STT français (et multi-langue),boucle,must,yes,no,via fournisseur interchangeable
+Transcription STT français + anglais uniquement,boucle,must,partial,no,original : 100+ langues ; clone : FR et EN seulement (demande Romain)
 Nettoyage LLM (euh / répétitions / ponctuation / majuscules / autocorrections « non plutôt mardi »),boucle,must,yes,no,
 Insertion au curseur par presse-papiers + restauration du contenu précédent,boucle,must,yes,no,délai de restauration ajusté par app
 Repli par simulation de frappe si le collage échoue,boucle,must,no,no,demande Romain ; l'original met le texte au presse-papiers + notification
@@ -37,7 +37,7 @@ Statistiques (mots / semaine / vitesse),historique,could,yes,no,
 Pilule déplaçable avec position mémorisée,UI,could,yes,no,
 Alerte « le micro ne capte rien »,boucle,could,yes,no,
 Limite de durée avec avertissement,boucle,could,yes,no,
-Détection de la langue parlée,boucle,could,yes,no,
+Détection auto FR / EN (limitée à ces deux langues),boucle,should,partial,no,original : détection parmi 100+ langues ; clone : FR/EN seulement + forçage possible
 Bloc-notes flottant,extra,could,yes,no,
 Coût estimé par dictée dans les logs,qualité,could,no,no,demande Romain (coût / heure dans le README)
 Compte / synchro cloud / équipes,compte,could,yes,skip,local d'abord ; Supabase plus tard si synchro des réglages
