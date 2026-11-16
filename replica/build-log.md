@@ -30,4 +30,4 @@ Ce journal sert à reprendre la session plus tard. Les entrées les plus récent
 
 ## Prochaine étape (mise à jour)
 
-Lancer `replica-architect` une fois la recon validée, puis s'arrêter au point de validation 2.
+Après le point de validation 2 : `replica-design`, puis l'étape 1 de `replica-build` (tranche verticale).
