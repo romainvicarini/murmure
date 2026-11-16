@@ -1,0 +1,10 @@
+node_modules/
+dist/
+out/
+release/
+.env
+*.log
+*.wav
+*.webm
+replica/screens/*
+!replica/screens/.gitkeep

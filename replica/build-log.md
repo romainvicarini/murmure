@@ -1,0 +1,19 @@
+# Journal de construction : murmure
+
+Ce journal sert à reprendre la session plus tard. Les entrées les plus récentes sont en haut.
+
+## 2026-11-16 : étapes 1 et 2 (reverse-anything, replica-recon)
+
+- **Choix de la voie (`reverse-anything`).** La cible est un produit commercial tiers, donc on passe par la voie clean-room. Le périmètre est Windows 11, en commençant par la boucle principale.
+- **Pipeline prévu.** recon → architect → design → build → backend → test → diff → entrepreneur (seulement si Romain donne son accord) → brand. Les étapes launch et deploy ne tournent que si Romain décide de publier.
+- **Skills écartés :** `clone-website`, `mirrorframe`, `android-reverse-engineering` et les skills CAD.
+- **Projet.** Dossier `C:\Users\rom1v\projets\murmure` créé, `git init` fait sur la branche `main`.
+- **Conditions d'utilisation de l'original.** Lues en entier : aucune clause de non-concurrence. La voie clean-room respecte ce qui est interdit : décompiler, créer des œuvres dérivées, entraîner un modèle sur leurs sorties, accéder au service de façon automatisée.
+- **Recon.** Écrite à partir de 6 pages d'aide publiques et d'avis d'utilisateurs, dans `replica/recon.md` et `replica/features.csv`. La matrice compte 18 must, 14 should, 9 could et 6 skip.
+- **Prototype existant.** J'ai trouvé `projets/voiceprompt/voiceprompt.py`, un prototype Python de Romain (dictée par bascule, faster-whisper, Claude). Je l'ai lu sans le modifier.
+- **Compte de Romain sur l'original.** Pas utilisé pour l'instant : les pages publiques ont suffi pour la recon.
+- **⏸ Point de validation 1 : j'attends le feu vert de Romain.**
+
+## Prochaine étape
+
+Lancer `replica-architect` une fois la recon validée, puis s'arrêter au point de validation 2.
