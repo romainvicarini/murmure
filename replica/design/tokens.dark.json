@@ -1,0 +1,25 @@
+{
+  "_about": "Tokens murmure, thème sombre (pilule flottante + réglages en mode sombre). Mêmes rôles que tokens.json.",
+  "color": {
+    "bg": "#121419",
+    "surface": "#1c1f26",
+    "border": "#2d313b",
+    "border-input": "#7a8291",
+    "text": "#eef0f4",
+    "text-muted": "#a3a9b5",
+    "accent": "#8b99ff",
+    "on-accent": "#0e1020",
+    "listening": "#ff7a8f",
+    "processing": "#f2c35b",
+    "danger": "#ff8a7a",
+    "success": "#6fd39a",
+    "focus": "#8b99ff"
+  },
+  "pairs": [
+    ["text", "bg"], ["text", "surface"],
+    ["text-muted", "bg"], ["text-muted", "surface"],
+    ["on-accent", "accent"], ["accent", "bg"], ["accent", "surface"],
+    ["listening", "surface"], ["processing", "surface"], ["danger", "surface"], ["success", "surface"],
+    ["border-input", "bg", "ui"], ["focus", "bg", "ui"], ["focus", "surface", "ui"]
+  ]
+}
