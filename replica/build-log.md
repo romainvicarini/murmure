@@ -2,6 +2,22 @@
 
 Ce journal sert à reprendre la session plus tard. Les entrées les plus récentes sont en haut.
 
+## 2026-11-16 : révision « gratuit d'abord »
+
+- **Demande de Romain :** 0 €. Le raccourci par défaut lui est égal pour l'instant : on garde Ctrl droit, modifiable plus tard.
+- **Mesures faites** (détails dans `architecture.md`, §7 bis) :
+
+  | outil | modèle | temps mesuré |
+  | --- | --- | --- |
+  | faster-whisper | base | 0,55 s |
+  | faster-whisper | small | ~3 s |
+  | faster-whisper | turbo | 12,6 s |
+  | Ollama | qwen2.5:7b | 4 s |
+  | Ollama | qwen3:4b | inutilisable (réflexion forcée) |
+
+- **Nouveau réglage par défaut :** le profil « Rapide gratuit » passe par Groq, en offre gratuite, pour le STT comme pour le LLM. Si Groq échoue, on bascule sur le profil Local. Claude Haiku devient une option payante (≈ 0,03 $/h).
+- **Point bloquant pour le profil par défaut :** il faut une clé Groq gratuite, que Romain doit créer (j'attends son accord). En attendant, la tranche verticale démarre avec le STT local (faster-whisper base), qui ne demande aucune clé.
+
 ## 2026-11-16 : étape 3 (replica-architect)
 
 - Point de validation 1 : feu vert de Romain. Ajout : **seulement français et anglais**. Matrice mise à jour : ligne STT passée en « FR + EN », détection automatique limitée à FR/EN et remontée en should.

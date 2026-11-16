@@ -240,6 +240,43 @@ Prix publics relevés le 2026-11-16, à revérifier avant de s'engager.
 
 Le cache de prompt Claude n'apportera sans doute rien : la consigne (~600 tokens) est sous le seuil minimal de mise en cache de la plupart des modèles. On le vérifiera avec `usage.cache_read_input_tokens`.
 
+## 7 bis. Révision après validation 2 : objectif « gratuit », mesures réelles (2026-11-16)
+
+Romain veut **ne rien payer**, ou presque rien. J'ai donc mesuré les options locales sur sa machine : Core Ultra 9 185H, CPU seul, faster-whisper en int8 sur 8 threads, Ollama 0.40.16.
+
+Conditions du test :
+- audio de 10,8 s, synthétisé en anglais (pas de voix française installée) ;
+- les chiffres sont des mesures « à chaud » (modèle déjà chargé) ;
+- le contenu de la phrase est le même partout. Groq n'a pas pu être mesuré, faute de clé.
+
+| étape | modèle | temps mesuré | remarque |
+| --- | --- | --- | --- |
+| STT local | faster-whisper `base` | **≈ 0,55 s** | transcription exacte sur l'anglais propre ; le français sera moins bon |
+| STT local | faster-whisper `small` | ≈ 2,5 à 3,4 s | |
+| STT local | faster-whisper `large-v3-turbo` | ≈ 12,6 s | inutilisable en local sur ce CPU |
+| nettoyage local | Ollama `qwen2.5:7b` | ≈ 4,0 s (37 tokens) | **bon résultat** : « non, plutôt mardi » bien appliqué |
+| nettoyage local | Ollama `qwen3:4b` | sortie vide après 120 tokens | le modèle « réfléchit » malgré `think:false` et `/no_think` dans cette version : écarté |
+
+Conclusions :
+- **Tout local = gratuit, mais lent.** Avec base + qwen2.5:7b, on est à ≈ 4,5 s ou plus. En sautant le LLM au profit d'un nettoyage par règles (euh, répétitions), on tombe à ≈ 0,7 s, mais sans autocorrection intelligente ni modes.
+- **Groq, offre gratuite** (limites relevées sur des sources tierces, à confirmer dans la console Groq) :
+  - transcription : ≈ 2 000 requêtes/jour et ≈ 8 h d'audio/jour ;
+  - LLM `llama-3.1-8b-instant` : ≈ 14 400 requêtes/jour.
+
+  C'est largement au-dessus d'un usage perso, pour **0 €** et une latence attendue < 1,5 s. En contrepartie, l'audio et le texte partent chez Groq.
+
+**Nouveau plan par défaut (« gratuit d'abord »)**
+
+| profil | STT | LLM | coût | latence |
+| --- | --- | --- | --- | --- |
+| **Rapide gratuit** (défaut) | Groq `whisper-large-v3-turbo` (offre gratuite) | Groq, modèle gratuit (`llama-3.1-8b-instant` ou mieux, choisi par test) | 0 € | ≈ 1 s attendu, à mesurer |
+| **Local** (hors ligne, vie privée) | faster-whisper `base` ou `small` | règles seules, ou Ollama `qwen2.5:7b` | 0 € | ≈ 0,7 s (règles) à ≈ 5 s (LLM) |
+| **Qualité** (option) | Groq | Claude Haiku 5.5 | ≈ 0,03 $/h | ≈ 1,5 s |
+
+Repli automatique : si Groq échoue (pas de réseau, quota atteint), on bascule sur le profil Local et la pilule le signale. Ajout dans les fournisseurs : `providers/llm/groq.ts`, qui utilise l'API chat compatible OpenAI de Groq, appelée par `fetch`. À tester plus tard : whisper.cpp avec Vulkan, pour exploiter l'Intel Arc et accélérer le STT local.
+
+Note : le venv de `projets/voiceprompt` est cassé (il pointe vers un Python 3.14 supprimé). Je n'y ai pas touché. Les tests ont tourné dans un venv temporaire du scratchpad. Les modèles Whisper `small` et `large-v3-turbo` ont été téléchargés dans le cache Hugging Face de l'utilisateur.
+
 ## 8. Ce qu'il faudra (avec ton accord, le moment venu)
 
 - **Clé Groq** : création d'un compte, offre gratuite disponible. Nécessaire dès l'étape 1.
