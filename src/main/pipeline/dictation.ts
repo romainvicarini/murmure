@@ -5,6 +5,8 @@ import { log } from '../log';
 import { type SttProvider, SttUnavailableError } from '../providers/stt/types';
 import type { Settings } from '../store/settings';
 import type { HoldEvent } from '../hotkeys/hold';
+import type { LlmProvider } from '../providers/llm/types';
+import { cleanup } from './cleanup';
 import { countWords, stripPhantoms } from './text';
 
 export type PillState = 'idle' | 'listening' | 'processing' | 'success' | 'error';
@@ -33,6 +35,7 @@ export function createDictation(deps: {
   settings: Settings;
   pill: PillPort;
   stt: () => { primary: SttProvider; fallback: SttProvider | null };
+  llm: () => { provider: LlmProvider | null; timeoutMs: number };
   onLastText: (text: string) => void;
 }) {
   const { settings, pill } = deps;
@@ -112,14 +115,20 @@ export function createDictation(deps: {
       return;
     }
 
-    const inserted = await insertText(text, s.app, settings);
+    const { provider: llm, timeoutMs } = deps.llm();
+    const cleaned = await cleanup(text, llm, { vocabulary: [], timeoutMs });
+    const llmEnd = performance.now();
+    if (cleaned.error) log('cleanup.fallback', { model: llm?.model, error: cleaned.error });
+
+    const inserted = await insertText(cleaned.text, s.app, settings);
     t.insert = performance.now();
-    deps.onLastText(text);
+    deps.onLastText(cleaned.text);
 
     const latencyMs = {
       stop: Math.round(t.wav - t.released),
       stt: Math.round(t.stt - t.wav),
-      insert: Math.round(t.insert - t.stt),
+      llm: Math.round(llmEnd - t.stt),
+      insert: Math.round(t.insert - llmEnd),
       total: Math.round(t.insert - t.released),
     };
     log('dictation', {
@@ -128,12 +137,15 @@ export function createDictation(deps: {
       stt: provider.id,
       language: result.language,
       audioMs: meta.durationMs,
-      words: countWords(text),
+      words: countWords(cleaned.text),
+      cleanup: cleaned.by,
+      llmModel: cleaned.model,
+      llmTokens: cleaned.inputTokens + cleaned.outputTokens,
       method: inserted.method,
       snapshotMs: inserted.snapshotMs,
       latencyMs,
       costUsd: round(result.billedSec * (provider.id === 'groq' ? GROQ_USD_PER_SEC : 0), 6),
-      ...(settings.logText ? { text } : {}),
+      ...(settings.logText ? { raw: text, text: cleaned.text } : {}),
     });
 
     if (inserted.ok) {

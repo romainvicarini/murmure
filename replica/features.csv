@@ -3,7 +3,7 @@ Raccourci global maintenu (appui = écoute / relâche = fin),boucle,must,yes,par
 Raccourci configurable avec détection de conflits,boucle,must,partial,no,original : configurable ; conflits non documentés
 Capture micro avec choix du périphérique,boucle,must,yes,partial,capture OK ; choix du micro via settings.json seulement
 Transcription STT français + anglais uniquement,boucle,must,partial,yes,auto FR/EN ; local mesuré 0 ;5 s ; Groq codé mais pas encore testé (pas de clé)
-Nettoyage LLM (euh / répétitions / ponctuation / majuscules / autocorrections « non plutôt mardi »),boucle,must,yes,no,
+Nettoyage LLM (euh / répétitions / ponctuation / majuscules / autocorrections « non plutôt mardi »),boucle,must,yes,yes,Groq llama-3.3-70b (gratuit) ou Ollama ; garde-fous (sortie rejetée → règles) ; jeu d’éval test/live
 Insertion au curseur par presse-papiers + restauration du contenu précédent,boucle,must,yes,yes,tous les formats sauvegardés puis restaurés ; à valider dans la matrice d’apps
 Repli par simulation de frappe si le collage échoue,boucle,must,no,partial,frappe Unicode si collage refusé ou appli listée ; pas de détection automatique d’échec
 Pilule d'état flottante (repos / écoute / traitement / erreur),UI,must,yes,partial,états écoute/traitement/succès/erreur ; pas encore mains libres ni micro muet
@@ -12,11 +12,11 @@ Appui trop court ignoré (anti faux départ),boucle,must,yes,yes,350 ms
 Raccourci « coller la dernière transcription »,récupération,must,yes,no,
 Notification en cas d'échec d'insertion (texte gardé au presse-papiers),récupération,must,yes,partial,message dans la pilule + texte au presse-papiers ; pas de toast Windows
 Clés API dans le stockage sécurisé de l'OS (jamais en clair ni dans les logs),sécurité,must,n/a,yes,safeStorage / DPAPI ; logs masqués
-Fournisseurs STT et LLM derrière une interface (API rapide + 100 % local),architecture,must,no,partial,STT Groq + local avec repli auto ; LLM à venir
+Fournisseurs STT et LLM derrière une interface (API rapide + 100 % local),architecture,must,no,yes,STT Groq/local + LLM Groq/Ollama/règles ; repli automatique
 Mesure et log de la latence par étape,qualité,must,no,yes,stop/stt/insert/total dans logs/murmure.log
 Modes de réécriture : Brut / Perso / Pro / Structuré / Mail / Traduction,modes,must,partial,no,original : styles par catégorie d'app + transformations ; prompts éditables dans un fichier
 Création de modes personnalisés,modes,must,partial,no,original : transformations perso (bêta)
-Lancement au démarrage de Windows + icône dans la zone de notification,système,must,yes,partial,icône de notification OK ; lancement au démarrage pas encore
+Lancement au démarrage de Windows + icône dans la zone de notification,système,must,yes,yes,inscrit dans HKCU Run (« murmure ») ; case dans le menu
 Sélection du mode par raccourci dédié,modes,should,no,no,demande Romain
 Sélection du mode par préfixe vocal (« perso : … »),modes,should,no,no,demande Romain
 Règles par application (Slack = Perso / Outlook = Pro),modes,should,partial,no,original : par catégorie d'app

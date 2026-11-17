@@ -2,6 +2,39 @@
 
 Ce journal sert à reprendre la session plus tard. Les entrées les plus récentes sont en haut.
 
+## 2026-11-17 : build 2 : nettoyage IA et démarrage avec Windows
+
+### Nettoyage IA
+
+- **Chaîne :** STT → filtre des phrases fantômes → `cleanup()` → insertion.
+  - Groq (`llama-3.3-70b-versatile`, offre gratuite) quand le moteur Groq est actif.
+  - En local : nettoyage par règles par défaut, Ollama `qwen2.5:7b` en option dans le menu.
+- **Consigne :** écrite pour ce projet. Elle couvre les hésitations, les répétitions, les autocorrections (« non, plutôt… ») et la ponctuation. Elle garde la langue d'origine et interdit de répondre au contenu.
+- **Garde-fous :**
+  - sortie vide, trop longue, trop courte ou commençant par « Voici… » : rejetée ;
+  - erreur ou délai dépassé : nettoyage par règles. La dictée n'est jamais perdue.
+- **Règles (`basicClean`) :** elles retirent euh/heu/um/uh et les mots répétés (sauf « nous nous » et « vous vous »), en gardant la ponctuation.
+- **Tests :** 30/30 en unitaire. Jeu d'évaluation `test/live` (6 phrases piégées FR/EN), lancé avec `LIVE=ollama|groq`.
+
+### Ollama sur cette machine
+
+- Quand le modèle est chargé, il calcule en 6 s (consigne de 329 tokens lue en 5,2 s, puis 11 tokens générés en 1 s), avec un bon résultat.
+- Mais chaque requête **recharge le modèle (41 à 62 s)**. D'après `server.log`, un autre programme appelle Ollama à peu près chaque minute avec un autre modèle Qwen, ce qui force les rechargements.
+- Le cas « réponse au lieu de nettoyage » n'a donc pas pu être évalué en entier : 3 cas sur 6 ont dépassé le délai.
+- Décision : nettoyage local par règles par défaut.
+
+### Démarrage avec Windows
+
+- Mécanisme : `app.setLoginItemSettings`, qui écrit la clé `HKCU\…\Run\murmure`. En mode dev, cette clé pointe vers l'`electron.exe` du projet. L'installateur la remplacera par le vrai `.exe`.
+- Case « Lancer avec Windows » dans le menu de l'icône.
+- L'app tourne maintenant en processus détaché.
+
+### Reste à faire
+
+- Clé Groq pour mesurer la vraie latence, de bout en bout.
+- Évaluation live avec Groq.
+- Test vocal de Romain : le log ne montre encore aucune dictée de sa part.
+
 ## 2026-11-17 : build 1, tranche verticale (partielle, pas encore validée avec une vraie voix)
 
 ### Ce qui est codé

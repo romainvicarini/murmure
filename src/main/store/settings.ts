@@ -10,6 +10,9 @@ export interface Settings {
   maxDictationSec: number;
   micDeviceId: string | null;
   stt: { provider: 'groq' | 'local'; groqModel: string; localModel: string };
+  // Nettoyage IA : Groq quand le moteur Groq est actif ; en local, Ollama (lent, ~4 s) ou règles (instantané).
+  llm: { groqModel: string; groqTimeoutMs: number; localCleanup: 'ollama' | 'rules'; ollamaModel: string; ollamaTimeoutMs: number };
+  launchAtStartup: boolean;
   insert: { restoreDelayMs: number; perAppRestoreMs: Record<string, number>; typeApps: string[] };
   logText: boolean;
 }
@@ -21,6 +24,15 @@ export const DEFAULT_SETTINGS: Settings = {
   maxDictationSec: 300,
   micDeviceId: null,
   stt: { provider: 'groq', groqModel: 'whisper-large-v3-turbo', localModel: 'base' },
+  llm: {
+    groqModel: 'llama-3.3-70b-versatile',
+    groqTimeoutMs: 3000,
+    // Règles par défaut : sur CPU seul, Ollama met ~6 s à chaud et bien plus si un autre programme le sollicite.
+    localCleanup: 'rules',
+    ollamaModel: 'qwen2.5:7b',
+    ollamaTimeoutMs: 8000,
+  },
+  launchAtStartup: true,
   insert: {
     restoreDelayMs: 400,
     // applis lentes à lire le presse-papiers : on attend plus avant de restaurer
@@ -45,6 +57,7 @@ export function loadSettings(dir: string): Settings {
     ...DEFAULT_SETTINGS,
     ...user,
     stt: { ...DEFAULT_SETTINGS.stt, ...user.stt },
+    llm: { ...DEFAULT_SETTINGS.llm, ...user.llm },
     insert: { ...DEFAULT_SETTINGS.insert, ...user.insert },
   };
 }

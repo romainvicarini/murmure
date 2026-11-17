@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countWords, stripPhantoms } from '../src/main/pipeline/text';
+import { basicClean, countWords, stripPhantoms } from '../src/main/pipeline/text';
 
 describe('stripPhantoms', () => {
   it.each([
@@ -19,6 +19,19 @@ describe('stripPhantoms', () => {
 
   it('retire les espaces autour', () => {
     expect(stripPhantoms('  Bonjour  ')).toBe('Bonjour');
+  });
+});
+
+describe('basicClean', () => {
+  it.each([
+    ['euh bonjour bonjour à tous', 'Bonjour à tous'],
+    ['donc euh, la réunion, euh, c’est mardi', 'Donc la réunion, c’est mardi'],
+    ['um I think uh we should go', 'I think we should go'],
+    ['nous nous sommes vus hier', 'Nous nous sommes vus hier'],
+    ['la la réunion réunion est demain', 'La réunion est demain'],
+    ['quelle heure est-il', 'Quelle heure est-il'],
+  ])('« %s » → « %s »', (input, expected) => {
+    expect(basicClean(input)).toBe(expected);
   });
 });
 

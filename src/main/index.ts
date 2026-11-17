@@ -3,6 +3,8 @@ import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, screen, sess
 import { startHoldHook } from './hotkeys/hook';
 import { initLog, log } from './log';
 import { createDictation, type PillPort, type RecordingMeta } from './pipeline/dictation';
+import { createGroqLlm } from './providers/llm/groq';
+import { createOllamaLlm } from './providers/llm/ollama';
 import { createGroqStt } from './providers/stt/groq';
 import { createLocalStt } from './providers/stt/local';
 import { hasSecret, initSecrets, type SecretName, getSecret, setSecret } from './store/secrets';
@@ -94,13 +96,38 @@ app.whenReady().then(() => {
   const local = createLocalStt(sidecarDir, settings.stt.localModel);
   const useGroq = () => settings.stt.provider === 'groq' && hasSecret('groq');
   const stt = () => (useGroq() ? { primary: groq, fallback: local } : { primary: local, fallback: null });
-  if (!useGroq()) local.start().catch((err: Error) => log('stt.local.unavailable', { error: err.message }));
+  const groqLlm = createGroqLlm(() => getSecret('groq'), settings.llm.groqModel);
+  const ollama = createOllamaLlm(settings.llm.ollamaModel);
+  const llm = () => {
+    if (useGroq()) return { provider: groqLlm, timeoutMs: settings.llm.groqTimeoutMs };
+    if (settings.llm.localCleanup === 'ollama') return { provider: ollama, timeoutMs: settings.llm.ollamaTimeoutMs };
+    return { provider: null, timeoutMs: 0 };
+  };
+  // Préchauffage des modèles locaux pour que la première dictée ne paie pas le chargement.
+  function warmLocal(): void {
+    if (useGroq()) return;
+    local.start().catch((err: Error) => log('stt.local.unavailable', { error: err.message }));
+    if (settings.llm.localCleanup === 'ollama') {
+      ollama.warm().catch((err: Error) => log('llm.ollama.unavailable', { error: err.message }));
+    }
+  }
+  warmLocal();
+
+  // Démarrage avec Windows : murmure tourne en permanence dans la zone de notification.
+  function applyAutostart(): void {
+    app.setLoginItemSettings(
+      app.isPackaged
+        ? { openAtLogin: settings.launchAtStartup, name: 'murmure' }
+        : { openAtLogin: settings.launchAtStartup, name: 'murmure', path: process.execPath, args: [app.getAppPath()] },
+    );
+  }
+  applyAutostart();
 
   pill = createPill();
   const pillPort: PillPort = {
     send: (channel: string, payload?: unknown) => pill?.webContents.send(channel, payload),
   };
-  const dictation = createDictation({ settings, pill: pillPort, stt, onLastText: (t) => (lastText = t) });
+  const dictation = createDictation({ settings, pill: pillPort, stt, llm, onLastText: (t) => (lastText = t) });
 
   ipcMain.on('rec:done', (_e, wav: ArrayBuffer, meta: RecordingMeta) => {
     void dictation.onRecording(Buffer.from(wav), meta);
@@ -119,7 +146,15 @@ app.whenReady().then(() => {
   function setProvider(provider: 'groq' | 'local'): void {
     settings.stt.provider = provider;
     saveSettings(dataDir, settings);
-    if (!useGroq()) local.start().catch((err: Error) => log('stt.local.unavailable', { error: err.message }));
+    warmLocal();
+    refreshTray();
+  }
+
+  function update(change: (s: typeof settings) => void): void {
+    change(settings);
+    saveSettings(dataDir, settings);
+    applyAutostart();
+    warmLocal();
     refreshTray();
   }
 
@@ -137,8 +172,31 @@ app.whenReady().then(() => {
           click: () => setProvider('groq'),
         },
         { label: 'Moteur : local (hors ligne)', type: 'radio', checked: !useGroq(), click: () => setProvider('local') },
+        {
+          label: 'Nettoyage en local',
+          submenu: [
+            {
+              label: 'IA locale (meilleur, ~4 s)',
+              type: 'radio',
+              checked: settings.llm.localCleanup === 'ollama',
+              click: () => update((s) => (s.llm.localCleanup = 'ollama')),
+            },
+            {
+              label: 'Règles simples (instantané)',
+              type: 'radio',
+              checked: settings.llm.localCleanup === 'rules',
+              click: () => update((s) => (s.llm.localCleanup = 'rules')),
+            },
+          ],
+        },
         { label: 'Clé API Groq…', click: openKeysWindow },
         { type: 'separator' },
+        {
+          label: 'Lancer avec Windows',
+          type: 'checkbox',
+          checked: settings.launchAtStartup,
+          click: (item) => update((s) => (s.launchAtStartup = item.checked)),
+        },
         { label: 'Copier la dernière dictée', enabled: Boolean(lastText), click: () => clipboard.writeText(lastText) },
         { label: 'Ouvrir le dossier des réglages et des logs', click: () => void shell.openPath(dataDir) },
         { type: 'separator' },
