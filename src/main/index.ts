@@ -1,0 +1,163 @@
+import { join } from 'node:path';
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, screen, session, shell, Tray } from 'electron';
+import { startHoldHook } from './hotkeys/hook';
+import { initLog, log } from './log';
+import { createDictation, type PillPort, type RecordingMeta } from './pipeline/dictation';
+import { createGroqStt } from './providers/stt/groq';
+import { createLocalStt } from './providers/stt/local';
+import { hasSecret, initSecrets, type SecretName, getSecret, setSecret } from './store/secrets';
+import { loadSettings, saveSettings } from './store/settings';
+
+// Une seule instance : la seconde s'arrête immédiatement, avant tout démarrage (hook, sidecar).
+if (!app.requestSingleInstanceLock()) app.exit(0);
+
+const PILL_W = 220;
+const PILL_H = 56;
+
+let pill: BrowserWindow | null = null;
+let keysWin: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let lastText = '';
+
+function loadPage(win: BrowserWindow, page: 'pill' | 'keys'): void {
+  const devUrl = process.env['ELECTRON_RENDERER_URL'];
+  if (devUrl) void win.loadURL(`${devUrl}/${page}/index.html`);
+  else void win.loadFile(join(__dirname, `../renderer/${page}/index.html`));
+}
+
+function createPill(): BrowserWindow {
+  const { workArea } = screen.getPrimaryDisplay();
+  const win = new BrowserWindow({
+    width: PILL_W,
+    height: PILL_H,
+    x: Math.round(workArea.x + (workArea.width - PILL_W) / 2),
+    y: workArea.y + workArea.height - PILL_H - 16,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    skipTaskbar: true,
+    focusable: false, // ne vole jamais le focus de l'app où l'on dicte
+    alwaysOnTop: true,
+    show: false,
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), backgroundThrottling: false },
+  });
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setIgnoreMouseEvents(true);
+  win.once('ready-to-show', () => win.showInactive());
+  loadPage(win, 'pill');
+  return win;
+}
+
+function openKeysWindow(): void {
+  if (keysWin) {
+    keysWin.focus();
+    return;
+  }
+  keysWin = new BrowserWindow({
+    width: 440,
+    height: 300,
+    resizable: false,
+    autoHideMenuBar: true,
+    title: 'murmure : clé API',
+    webPreferences: { preload: join(__dirname, '../preload/index.js') },
+  });
+  keysWin.on('closed', () => (keysWin = null));
+  loadPage(keysWin, 'keys');
+}
+
+// Icône de zone de notification dessinée en code (pas d'asset externe) : un disque de la couleur d'accent.
+function trayIcon(): Electron.NativeImage {
+  const size = 16;
+  const buf = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      const i = (y * size + x) * 4;
+      const alpha = d <= 6.5 ? 255 : d <= 7.5 ? Math.round((7.5 - d) * 255) : 0;
+      buf.set([0xd8, 0x4f, 0x3b, alpha], i); // BGRA
+    }
+  }
+  return nativeImage.createFromBitmap(buf, { width: size, height: size });
+}
+
+app.whenReady().then(() => {
+  const dataDir = app.getPath('userData');
+  initLog(join(dataDir, 'logs'));
+  initSecrets(dataDir);
+  const settings = loadSettings(dataDir);
+  const sidecarDir = app.isPackaged ? join(process.resourcesPath, 'sidecar') : join(app.getAppPath(), 'sidecar');
+
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+
+  const groq = createGroqStt(() => getSecret('groq'), settings.stt.groqModel);
+  const local = createLocalStt(sidecarDir, settings.stt.localModel);
+  const useGroq = () => settings.stt.provider === 'groq' && hasSecret('groq');
+  const stt = () => (useGroq() ? { primary: groq, fallback: local } : { primary: local, fallback: null });
+  if (!useGroq()) local.start().catch((err: Error) => log('stt.local.unavailable', { error: err.message }));
+
+  pill = createPill();
+  const pillPort: PillPort = {
+    send: (channel: string, payload?: unknown) => pill?.webContents.send(channel, payload),
+  };
+  const dictation = createDictation({ settings, pill: pillPort, stt, onLastText: (t) => (lastText = t) });
+
+  ipcMain.on('rec:done', (_e, wav: ArrayBuffer, meta: RecordingMeta) => {
+    void dictation.onRecording(Buffer.from(wav), meta);
+  });
+  ipcMain.on('rec:error', (_e, message: string) => dictation.onRecordingError(message));
+  ipcMain.handle('keys:save', (_e, name: SecretName, value: string) => {
+    setSecret(name, value);
+    log('keys.saved', { name, present: Boolean(value) });
+    refreshTray();
+    return true;
+  });
+  ipcMain.handle('keys:status', () => ({ groq: hasSecret('groq'), anthropic: hasSecret('anthropic') }));
+
+  const stopHook = startHoldHook(settings.dictateKey, settings.minPressMs, dictation.onHold);
+
+  function setProvider(provider: 'groq' | 'local'): void {
+    settings.stt.provider = provider;
+    saveSettings(dataDir, settings);
+    if (!useGroq()) local.start().catch((err: Error) => log('stt.local.unavailable', { error: err.message }));
+    refreshTray();
+  }
+
+  function refreshTray(): void {
+    const groqReady = hasSecret('groq');
+    tray?.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Maintenez Ctrl droit pour dicter', enabled: false },
+        { type: 'separator' },
+        {
+          label: groqReady ? 'Moteur : Groq (gratuit, rapide)' : 'Moteur : Groq (clé manquante)',
+          type: 'radio',
+          checked: useGroq(),
+          enabled: groqReady,
+          click: () => setProvider('groq'),
+        },
+        { label: 'Moteur : local (hors ligne)', type: 'radio', checked: !useGroq(), click: () => setProvider('local') },
+        { label: 'Clé API Groq…', click: openKeysWindow },
+        { type: 'separator' },
+        { label: 'Copier la dernière dictée', enabled: Boolean(lastText), click: () => clipboard.writeText(lastText) },
+        { label: 'Ouvrir le dossier des réglages et des logs', click: () => void shell.openPath(dataDir) },
+        { type: 'separator' },
+        { label: 'Quitter', click: () => app.quit() },
+      ]),
+    );
+  }
+
+  tray = new Tray(trayIcon());
+  tray.setToolTip('murmure');
+  tray.on('click', () => refreshTray());
+  refreshTray();
+
+  app.on('will-quit', () => {
+    stopHook();
+    local.stop();
+  });
+  log('app.ready', { version: app.getVersion(), stt: stt().primary.id, key: settings.dictateKey });
+});
+
+// L'app vit dans la zone de notification : fermer une fenêtre ne la quitte pas.
+app.on('window-all-closed', () => {});

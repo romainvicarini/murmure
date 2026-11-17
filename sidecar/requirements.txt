@@ -1,0 +1,4 @@
+faster-whisper==1.2.1
+# numpy figé : les versions trop récentes n'ont pas encore de réputation auprès de Smart App Control
+# (Windows 11) et leurs DLL sont bloquées au chargement. 2.2.6 passe.
+numpy==2.2.6

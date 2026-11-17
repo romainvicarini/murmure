@@ -8,3 +8,5 @@ release/
 *.webm
 replica/screens/*
 !replica/screens/.gitkeep
+sidecar/.venv/
+__pycache__/

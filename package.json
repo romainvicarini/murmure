@@ -1,0 +1,32 @@
+{
+  "name": "murmure",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dictée vocale pour Windows : maintenir une touche, parler, relâcher, le texte propre arrive au curseur.",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "sidecar:setup": "python -m venv sidecar/.venv && sidecar\\.venv\\Scripts\\python.exe -m pip install -r sidecar/requirements.txt"
+  },
+  "dependencies": {
+    "koffi": "3.3.6",
+    "uiohook-napi": "1.5.5",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "electron": "45.2.3",
+    "electron-vite": "6.0.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  },
+  "allowScripts": {
+    "koffi@3.3.6": true,
+    "uiohook-napi@1.5.5": true
+  }
+}
