@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minPressMs: 350,
   maxDictationSec: 300,
   micDeviceId: null,
-  stt: { provider: 'groq', groqModel: 'whisper-large-v3-turbo', localModel: 'base' },
+  stt: { provider: 'groq', groqModel: 'whisper-large-v3-turbo', localModel: 'small' },
   llm: {
     groqModel: 'llama-3.3-70b-versatile',
     groqTimeoutMs: 3000,

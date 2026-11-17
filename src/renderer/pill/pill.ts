@@ -3,7 +3,7 @@ type PillState = 'idle' | 'listening' | 'processing' | 'success' | 'error';
 
 interface MurmureBridge {
   on(channel: 'rec:start' | 'rec:stop' | 'rec:cancel' | 'pill:state', cb: (payload: unknown) => void): void;
-  sendRecording(wav: ArrayBuffer, meta: { durationMs: number; peakRms: number }): void;
+  sendRecording(wav: ArrayBuffer, meta: { durationMs: number; peakRms: number; sampleRate: number; samples: number }): void;
   sendRecordingError(message: string): void;
 }
 declare global {
@@ -96,7 +96,8 @@ async function close(rec: Recording): Promise<void> {
   await rec.ctx.close();
 }
 
-function encodeWav(chunks: Float32Array[]): ArrayBuffer {
+// L'en-tête prend la fréquence réelle du contexte audio (Windows peut imposer 48 kHz au lieu de 16 kHz).
+function encodeWav(chunks: Float32Array[], sampleRate: number): ArrayBuffer {
   const length = chunks.reduce((n, c) => n + c.length, 0);
   const buf = new ArrayBuffer(44 + length * 2);
   const view = new DataView(buf);
@@ -108,8 +109,8 @@ function encodeWav(chunks: Float32Array[]): ArrayBuffer {
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true); // PCM
   view.setUint16(22, 1, true); // mono
-  view.setUint32(24, SAMPLE_RATE, true);
-  view.setUint32(28, SAMPLE_RATE * 2, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
   view.setUint16(32, 2, true);
   view.setUint16(34, 16, true);
   writeStr(36, 'data');
@@ -140,8 +141,10 @@ window.murmure.on('rec:stop', async () => {
   opening = null;
   if (!rec) return;
   const durationMs = Math.round(performance.now() - rec.startedAt);
+  const sampleRate = rec.ctx.sampleRate;
+  const samples = rec.chunks.reduce((n, c) => n + c.length, 0);
   await close(rec);
-  window.murmure.sendRecording(encodeWav(rec.chunks), { durationMs, peakRms: rec.peakRms });
+  window.murmure.sendRecording(encodeWav(rec.chunks, sampleRate), { durationMs, peakRms: rec.peakRms, sampleRate, samples });
 });
 
 window.murmure.on('rec:cancel', async () => {

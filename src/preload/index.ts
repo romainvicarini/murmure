@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld('murmure', {
   on(channel: 'rec:start' | 'rec:stop' | 'rec:cancel' | 'pill:state', cb: (payload: unknown) => void) {
     ipcRenderer.on(channel, (_e, payload) => cb(payload));
   },
-  sendRecording(wav: ArrayBuffer, meta: { durationMs: number; peakRms: number }) {
+  sendRecording(wav: ArrayBuffer, meta: { durationMs: number; peakRms: number; sampleRate: number; samples: number }) {
     ipcRenderer.send('rec:done', wav, meta);
   },
   sendRecordingError(message: string) {

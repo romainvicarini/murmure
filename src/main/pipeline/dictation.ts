@@ -20,6 +20,8 @@ export interface PillPort {
 export interface RecordingMeta {
   durationMs: number;
   peakRms: number;
+  sampleRate: number;
+  samples: number;
 }
 
 const SILENCE_RMS = 0.008; // en dessous : on n'envoie rien au STT
@@ -136,6 +138,9 @@ export function createDictation(deps: {
       app: s.app.exe,
       stt: provider.id,
       language: result.language,
+      peakRms: round(meta.peakRms, 4),
+      sampleRate: meta.sampleRate,
+      audioSec: round(meta.samples / meta.sampleRate, 2),
       audioMs: meta.durationMs,
       words: countWords(cleaned.text),
       cleanup: cleaned.by,
