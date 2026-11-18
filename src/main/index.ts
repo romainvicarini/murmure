@@ -12,10 +12,26 @@ import { loadSettings, saveSettings } from './store/settings';
 
 // Une seule instance : la seconde s'arrête immédiatement, avant tout démarrage (hook, sidecar).
 if (!app.requestSingleInstanceLock()) app.exit(0);
+let onKeysChanged: () => void = () => {};
 // Relancer l'app avec --keys ouvre la fenêtre de saisie de clé dans l'instance déjà active.
 app.on('second-instance', (_e, argv) => {
   if (argv.includes('--keys')) openKeysWindow();
+  if (argv.includes('--key-from-clipboard')) void saveGroqKeyFromClipboard();
 });
+
+// Lit la clé dans le presse-papiers côté processus principal, la chiffre, puis vide le presse-papiers.
+async function saveGroqKeyFromClipboard(): Promise<boolean> {
+  const value = (await clipboard.readText()).trim();
+  if (!/^gsk_\S{20,}$/.test(value)) {
+    log('keys.clipboard_invalid', { length: value.length });
+    return false;
+  }
+  setSecret('groq', value);
+  await clipboard.writeText('');
+  log('keys.saved', { name: 'groq', present: true, via: 'clipboard' });
+  onKeysChanged();
+  return true;
+}
 
 const PILL_W = 220;
 const PILL_H = 56;
@@ -139,16 +155,8 @@ app.whenReady().then(() => {
     void dictation.onRecording(Buffer.from(wav), meta);
   });
   ipcMain.on('rec:error', (_e, message: string) => dictation.onRecordingError(message));
-  // Lit la clé dans le presse-papiers côté processus principal, puis vide le presse-papiers.
-  ipcMain.handle('keys:pasteGroq', async () => {
-    const value = (await clipboard.readText()).trim();
-    if (!/^gsk_\S{20,}$/.test(value)) return false;
-    setSecret('groq', value);
-    await clipboard.writeText('');
-    log('keys.saved', { name: 'groq', present: true, via: 'clipboard' });
-    refreshTray();
-    return true;
-  });
+  onKeysChanged = () => refreshTray();
+  ipcMain.handle('keys:pasteGroq', () => saveGroqKeyFromClipboard());
   ipcMain.handle('keys:save', (_e, name: SecretName, value: string) => {
     setSecret(name, value);
     log('keys.saved', { name, present: Boolean(value) });
