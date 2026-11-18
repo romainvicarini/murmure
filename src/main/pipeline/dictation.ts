@@ -38,7 +38,7 @@ export function createDictation(deps: {
   pill: PillPort;
   stt: () => { primary: SttProvider; fallback: SttProvider | null };
   llm: () => { provider: LlmProvider | null; timeoutMs: number };
-  onLastText: (text: string) => void;
+  onDictated: (d: { text: string; app: string; words: number; inserted: boolean }) => void;
 }) {
   const { settings, pill } = deps;
   let session: Session | null = null;
@@ -124,7 +124,7 @@ export function createDictation(deps: {
 
     const inserted = await insertText(cleaned.text, s.app, settings);
     t.insert = performance.now();
-    deps.onLastText(cleaned.text);
+    deps.onDictated({ text: cleaned.text, app: s.app.exe, words: countWords(cleaned.text), inserted: inserted.ok });
 
     const latencyMs = {
       stop: Math.round(t.wav - t.released),
@@ -134,7 +134,7 @@ export function createDictation(deps: {
       total: Math.round(t.insert - t.released),
     };
     log('dictation', {
-      status: inserted.ok ? 'ok' : 'insert_failed',
+      status: inserted.ok ? 'ok' : s.app.textTarget ? 'insert_failed' : 'no_target',
       app: s.app.exe,
       stt: provider.id,
       language: result.language,
@@ -158,7 +158,11 @@ export function createDictation(deps: {
     } else {
       pill.send('pill:state', {
         state: 'error',
-        message: s.app.elevated ? 'Fenêtre admin : texte copié' : 'Texte copié, Ctrl+V pour coller',
+        message: s.app.elevated
+          ? 'Fenêtre admin : texte copié'
+          : !s.app.textTarget
+            ? 'Copié : Ctrl+V pour coller'
+            : 'Texte copié, Ctrl+V pour coller',
       });
     }
   }

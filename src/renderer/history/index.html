@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>murmure : historique</title>
+    <link rel="stylesheet" href="../shared/tokens.css" />
+    <link rel="stylesheet" href="./history.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <h1>Historique</h1>
+        <p class="stats" id="stats"></p>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="enabled" />
+        Garder mes dictées
+      </label>
+    </header>
+
+    <div class="tools">
+      <input id="search" type="search" placeholder="Rechercher dans mes dictées" aria-label="Rechercher" spellcheck="false" />
+      <button type="button" class="ghost danger" id="clear">Tout effacer</button>
+    </div>
+
+    <main id="list" aria-live="polite"></main>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script type="module" src="./history.ts"></script>
+  </body>
+</html>

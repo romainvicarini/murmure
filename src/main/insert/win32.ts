@@ -30,6 +30,14 @@ const GetTokenInformation = advapi32.func(
   'bool __stdcall GetTokenInformation(void *token, int cls, _Out_ uint32 *info, uint32 len, _Out_ uint32 *ret)',
 );
 
+const RECT = koffi.struct('RECT', { left: 'long', top: 'long', right: 'long', bottom: 'long' });
+const GUITHREADINFO = koffi.struct('GUITHREADINFO', {
+  cbSize: 'uint32', flags: 'uint32', hwndActive: 'void *', hwndFocus: 'void *', hwndCapture: 'void *',
+  hwndMenuOwner: 'void *', hwndMoveSize: 'void *', hwndCaret: 'void *', rcCaret: RECT,
+});
+const GetGUIThreadInfo = user32.func('bool __stdcall GetGUIThreadInfo(uint32 thread, _Inout_ GUITHREADINFO *info)');
+const GetClassNameW = user32.func('int __stdcall GetClassNameW(void *hWnd, _Out_ uint16 *buf, int max)');
+
 const INPUT_KEYBOARD = 1;
 const KEYEVENTF_KEYUP = 0x0002;
 const KEYEVENTF_UNICODE = 0x0004;
@@ -92,21 +100,42 @@ export interface ForegroundApp {
   pid: number;
   exe: string;       // en minuscules, ex. 'slack.exe' ; '' si inconnu
   elevated: boolean; // fenêtre lancée en administrateur : on ne peut ni y coller ni y taper
+  textTarget: boolean; // false : bureau, barre des tâches ou aucun contrôle actif, coller ne mènerait nulle part
+}
+
+// Fenêtres du shell où un collage n'atterrit jamais dans un texte.
+const NO_TEXT_CLASSES = new Set(['Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd']);
+
+function className(hwnd: unknown): string {
+  const buf = new Uint16Array(256);
+  const n = GetClassNameW(hwnd, buf, buf.length) as number;
+  return String.fromCharCode(...buf.subarray(0, n));
+}
+
+// Heuristique sans UI Automation : on ne sait pas toujours s'il y a un vrai champ texte
+// (Chrome, Electron dessinent leur propre curseur), mais on écarte les cas sûrs.
+function hasTextTarget(hwnd: unknown, thread: number): boolean {
+  if (!hwnd || NO_TEXT_CLASSES.has(className(hwnd))) return false;
+  const info = { cbSize: koffi.sizeof(GUITHREADINFO), flags: 0, hwndActive: null, hwndFocus: null, hwndCapture: null,
+    hwndMenuOwner: null, hwndMoveSize: null, hwndCaret: null, rcCaret: { left: 0, top: 0, right: 0, bottom: 0 } };
+  if (!GetGUIThreadInfo(thread, info)) return true; // dans le doute, on tente le collage
+  return info.hwndFocus !== null;
 }
 
 export function foregroundApp(): ForegroundApp {
   const hwnd = GetForegroundWindow();
   const pid = [0];
-  GetWindowThreadProcessId(hwnd, pid);
+  const thread = GetWindowThreadProcessId(hwnd, pid) as number;
+  const textTarget = hasTextTarget(hwnd, thread);
   const h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid[0]!);
-  if (!h) return { pid: pid[0]!, exe: '', elevated: false };
+  if (!h) return { pid: pid[0]!, exe: '', elevated: false, textTarget };
   try {
     const buf = new Uint16Array(1024);
     const size = [buf.length];
     const exe = QueryFullProcessImageNameW(h, 0, buf, size)
       ? basename(String.fromCharCode(...buf.subarray(0, size[0]))).toLowerCase()
       : '';
-    return { pid: pid[0]!, exe, elevated: isElevated(h) };
+    return { pid: pid[0]!, exe, elevated: isElevated(h), textTarget };
   } finally {
     CloseHandle(h);
   }

@@ -11,6 +11,7 @@ export default defineConfig({
         input: {
           pill: resolve(__dirname, 'src/renderer/pill/index.html'),
           keys: resolve(__dirname, 'src/renderer/keys/index.html'),
+          history: resolve(__dirname, 'src/renderer/history/index.html'),
         },
       },
     },

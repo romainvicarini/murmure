@@ -7,6 +7,7 @@ import { createGroqLlm } from './providers/llm/groq';
 import { createOllamaLlm } from './providers/llm/ollama';
 import { createGroqStt } from './providers/stt/groq';
 import { createLocalStt } from './providers/stt/local';
+import { createHistory } from './store/history';
 import { hasSecret, initSecrets, type SecretName, getSecret, setSecret } from './store/secrets';
 import { loadSettings, saveSettings } from './store/settings';
 
@@ -16,6 +17,7 @@ let onKeysChanged: () => void = () => {};
 // Relancer l'app avec --keys ouvre la fenêtre de saisie de clé dans l'instance déjà active.
 app.on('second-instance', (_e, argv) => {
   if (argv.includes('--keys')) openKeysWindow();
+  if (argv.includes('--history')) openHistoryWindow();
   if (argv.includes('--key-from-clipboard')) void saveGroqKeyFromClipboard();
 });
 
@@ -38,10 +40,11 @@ const PILL_H = 56;
 
 let pill: BrowserWindow | null = null;
 let keysWin: BrowserWindow | null = null;
+let historyWin: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let lastText = '';
 
-function loadPage(win: BrowserWindow, page: 'pill' | 'keys'): void {
+function loadPage(win: BrowserWindow, page: 'pill' | 'keys' | 'history'): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL'];
   if (devUrl) void win.loadURL(`${devUrl}/${page}/index.html`);
   else void win.loadFile(join(__dirname, `../renderer/${page}/index.html`));
@@ -87,6 +90,30 @@ function openKeysWindow(): void {
   keysWin.on('closed', () => (keysWin = null));
   keysWin.once('ready-to-show', () => keysWin?.focus());
   loadPage(keysWin, 'keys');
+}
+
+function openHistoryWindow(): void {
+  if (historyWin) {
+    if (historyWin.isMinimized()) historyWin.restore();
+    historyWin.focus();
+    return;
+  }
+  historyWin = new BrowserWindow({
+    width: 760,
+    height: 640,
+    minWidth: 480,
+    minHeight: 360,
+    autoHideMenuBar: true,
+    title: 'murmure : historique',
+    show: false,
+    webPreferences: { preload: join(__dirname, '../preload/index.js') },
+  });
+  historyWin.on('closed', () => (historyWin = null));
+  historyWin.once('ready-to-show', () => {
+    historyWin?.show();
+    historyWin?.focus();
+  });
+  loadPage(historyWin, 'history');
 }
 
 // Icône de zone de notification dessinée en code (pas d'asset externe) : un disque de la couleur d'accent.
@@ -149,7 +176,39 @@ app.whenReady().then(() => {
   const pillPort: PillPort = {
     send: (channel: string, payload?: unknown) => pill?.webContents.send(channel, payload),
   };
-  const dictation = createDictation({ settings, pill: pillPort, stt, llm, onLastText: (t) => (lastText = t) });
+  const history = createHistory(dataDir, settings.history.maxEntries);
+  const historyChanged = () => historyWin?.webContents.send('history:changed');
+  const dictation = createDictation({
+    settings,
+    pill: pillPort,
+    stt,
+    llm,
+    onDictated: (d) => {
+      lastText = d.text;
+      if (settings.history.enabled) {
+        history.add(d);
+        historyChanged();
+      }
+      refreshTray();
+    },
+  });
+
+  ipcMain.handle('history:list', () => ({ enabled: settings.history.enabled, entries: history.list() }));
+  ipcMain.handle('history:copy', async (_e, id: string) => {
+    const entry = history.list().find((e) => e.id === id);
+    if (!entry) return false;
+    await clipboard.writeText(entry.text);
+    return true;
+  });
+  ipcMain.handle('history:remove', (_e, id: string) => {
+    history.remove(id);
+    historyChanged();
+  });
+  ipcMain.handle('history:clear', () => {
+    history.clear();
+    historyChanged();
+  });
+  ipcMain.handle('history:setEnabled', (_e, enabled: boolean) => update((s) => (s.history.enabled = enabled)));
 
   ipcMain.on('rec:done', (_e, wav: ArrayBuffer, meta: RecordingMeta) => {
     void dictation.onRecording(Buffer.from(wav), meta);
@@ -187,6 +246,8 @@ app.whenReady().then(() => {
     tray?.setContextMenu(
       Menu.buildFromTemplate([
         { label: 'Maintenez Ctrl droit pour dicter', enabled: false },
+        { label: 'Historique…', click: openHistoryWindow },
+        { label: 'Copier la dernière dictée', enabled: Boolean(lastText), click: () => clipboard.writeText(lastText) },
         { type: 'separator' },
         {
           label: groqReady ? 'Moteur : Groq (gratuit, rapide)' : 'Moteur : Groq (clé manquante)',
@@ -236,7 +297,12 @@ app.whenReady().then(() => {
           checked: settings.launchAtStartup,
           click: (item) => update((s) => (s.launchAtStartup = item.checked)),
         },
-        { label: 'Copier la dernière dictée', enabled: Boolean(lastText), click: () => clipboard.writeText(lastText) },
+        {
+          label: 'Garder l’historique des dictées',
+          type: 'checkbox',
+          checked: settings.history.enabled,
+          click: (item) => update((s) => (s.history.enabled = item.checked)),
+        },
         { label: 'Ouvrir le dossier des réglages et des logs', click: () => void shell.openPath(dataDir) },
         { type: 'separator' },
         { label: 'Quitter', click: () => app.quit() },
@@ -246,7 +312,8 @@ app.whenReady().then(() => {
 
   tray = new Tray(trayIcon());
   tray.setToolTip('murmure');
-  tray.on('click', () => refreshTray());
+  tray.on('click', openHistoryWindow); // clic gauche : historique ; clic droit : menu
+  tray.setToolTip('murmure : clic pour l’historique, clic droit pour le menu');
   refreshTray();
 
   app.on('will-quit', () => {

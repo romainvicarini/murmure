@@ -15,6 +15,7 @@ export interface Settings {
   launchAtStartup: boolean;
   insert: { restoreDelayMs: number; perAppRestoreMs: Record<string, number>; typeApps: string[] };
   logText: boolean;
+  history: { enabled: boolean; maxEntries: number }; // texte des dictées gardé en local (history.jsonl)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
     typeApps: [],
   },
   logText: false,
+  history: { enabled: true, maxEntries: 2000 },
 };
 
 export function saveSettings(dir: string, settings: Settings): void {
@@ -59,5 +61,6 @@ export function loadSettings(dir: string): Settings {
     stt: { ...DEFAULT_SETTINGS.stt, ...user.stt },
     llm: { ...DEFAULT_SETTINGS.llm, ...user.llm },
     insert: { ...DEFAULT_SETTINGS.insert, ...user.insert },
+    history: { ...DEFAULT_SETTINGS.history, ...user.history },
   };
 }

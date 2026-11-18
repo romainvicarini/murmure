@@ -27,7 +27,8 @@ async function restore(items: ClipboardItem[]): Promise<void> {
 
 export async function insertText(text: string, app: ForegroundApp, settings: Settings): Promise<InsertResult> {
   // Fenêtre admin : Windows bloque nos touches (UIPI). On laisse le texte au presse-papiers.
-  if (app.elevated) {
+  // Pas de champ texte actif (bureau, barre des tâches) : idem, le texte attend au presse-papiers.
+  if (app.elevated || !app.textTarget) {
     await clipboard.writeText(text);
     return { method: 'clipboard-only', ok: false, snapshotMs: 0 };
   }
