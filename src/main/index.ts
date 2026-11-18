@@ -61,13 +61,15 @@ function openKeysWindow(): void {
   }
   keysWin = new BrowserWindow({
     width: 440,
-    height: 300,
+    height: 380,
     resizable: false,
     autoHideMenuBar: true,
     title: 'murmure : clé API',
+    alwaysOnTop: true, // sinon elle s'ouvre souvent derrière la fenêtre active
     webPreferences: { preload: join(__dirname, '../preload/index.js') },
   });
   keysWin.on('closed', () => (keysWin = null));
+  keysWin.once('ready-to-show', () => keysWin?.focus());
   loadPage(keysWin, 'keys');
 }
 
@@ -137,6 +139,16 @@ app.whenReady().then(() => {
     void dictation.onRecording(Buffer.from(wav), meta);
   });
   ipcMain.on('rec:error', (_e, message: string) => dictation.onRecordingError(message));
+  // Lit la clé dans le presse-papiers côté processus principal, puis vide le presse-papiers.
+  ipcMain.handle('keys:pasteGroq', async () => {
+    const value = (await clipboard.readText()).trim();
+    if (!/^gsk_\S{20,}$/.test(value)) return false;
+    setSecret('groq', value);
+    await clipboard.writeText('');
+    log('keys.saved', { name: 'groq', present: true, via: 'clipboard' });
+    refreshTray();
+    return true;
+  });
   ipcMain.handle('keys:save', (_e, name: SecretName, value: string) => {
     setSecret(name, value);
     log('keys.saved', { name, present: Boolean(value) });

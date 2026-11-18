@@ -2,6 +2,7 @@
 interface KeysBridge {
   saveKey(name: 'groq', value: string): Promise<boolean>;
   keyStatus(): Promise<{ groq: boolean }>;
+  pasteGroqKey(): Promise<boolean>;
 }
 const bridge = (window as unknown as { murmure: KeysBridge }).murmure;
 
@@ -21,6 +22,13 @@ form.addEventListener('submit', async (e) => {
   await bridge.saveKey('groq', value);
   input.value = '';
   statusEl.textContent = 'Clé enregistrée. Choisissez « Moteur : Groq » dans le menu de l’icône.';
+});
+
+document.getElementById('paste')!.addEventListener('click', async () => {
+  const ok = await bridge.pasteGroqKey();
+  statusEl.textContent = ok
+    ? 'Clé enregistrée et presse-papiers vidé. Vous pouvez fermer cette fenêtre.'
+    : 'Le presse-papiers ne contient pas de clé Groq (elle commence par gsk_). Recopiez-la.';
 });
 
 document.getElementById('clear')!.addEventListener('click', async () => {

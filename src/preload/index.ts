@@ -14,6 +14,9 @@ contextBridge.exposeInMainWorld('murmure', {
   saveKey(name: 'groq' | 'anthropic', value: string): Promise<boolean> {
     return ipcRenderer.invoke('keys:save', name, value);
   },
+  pasteGroqKey(): Promise<boolean> {
+    return ipcRenderer.invoke('keys:pasteGroq');
+  },
   keyStatus(): Promise<Record<'groq' | 'anthropic', boolean>> {
     return ipcRenderer.invoke('keys:status');
   },
