@@ -12,6 +12,10 @@ import { loadSettings, saveSettings } from './store/settings';
 
 // Une seule instance : la seconde s'arrête immédiatement, avant tout démarrage (hook, sidecar).
 if (!app.requestSingleInstanceLock()) app.exit(0);
+// Relancer l'app avec --keys ouvre la fenêtre de saisie de clé dans l'instance déjà active.
+app.on('second-instance', (_e, argv) => {
+  if (argv.includes('--keys')) openKeysWindow();
+});
 
 const PILL_W = 220;
 const PILL_H = 56;
