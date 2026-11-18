@@ -2,6 +2,14 @@
 
 Ce journal sert à reprendre la session plus tard. Les entrées les plus récentes sont en haut.
 
+## 2026-11-18 : build 3 : Groq actif, langue, historique, dictée sans champ texte
+
+- **Groq branché :** clé enregistrée via `--key-from-clipboard`, qui la lit dans le presse-papiers, la chiffre dans `secrets.bin` puis vide le presse-papiers. La clé n'est jamais affichée et ne passe pas par le chat. Le collage dans la fenêtre de clé n'a pas marché chez Romain, cause non trouvée (bug ouvert).
+- **Langue :** menu Langue (Français seul par défaut, FR/EN, Anglais seul). Forcer la langue supprime les erreurs de détection sur les phrases courtes.
+- **Historique (S03) :** `history.jsonl` en local, 2 000 entrées au plus, désactivable. Fenêtre avec regroupement par jour, recherche, Copier, Supprimer, Tout effacer (double clic de confirmation) et compteur de dictées et de mots. Ouverture par clic gauche sur l'icône ou avec `--history`.
+- **Pas de champ texte :** `GetGUIThreadInfo` et la classe de fenêtre écartent le bureau (Progman/WorkerW), la barre des tâches et les fenêtres sans contrôle actif. Dans ces cas, le texte reste au presse-papiers, la pilule affiche « Copié : Ctrl+V pour coller » et l'entrée est marquée « non collé ». Vérifié par une sonde : Chrome au premier plan → champ détecté, bureau → aucun, barre des tâches → aucun. Limite : sans UI Automation, une page web ou une app Electron sans champ texte focalisé compte comme une cible, donc le collage part dans le vide. L'historique sert alors de filet.
+- Tests : 34/34, dont 4 nouveaux sur l'historique.
+
 ## 2026-11-17 : build 2 : nettoyage IA et démarrage avec Windows
 
 ### Nettoyage IA
