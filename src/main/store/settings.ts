@@ -18,7 +18,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  language: 'auto', // détection limitée au français et à l'anglais
+  language: 'fr', // 'auto' = détection limitée au français et à l'anglais (moins fiable sur les phrases courtes)
   dictateKey: 'CtrlRight',
   minPressMs: 350,
   maxDictationSec: 300,

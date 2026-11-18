@@ -189,6 +189,21 @@ app.whenReady().then(() => {
             },
           ],
         },
+        {
+          label: 'Langue',
+          submenu: (
+            [
+              ['fr', 'Français seulement (le plus fiable)'],
+              ['auto', 'Français ou anglais (détection)'],
+              ['en', 'Anglais seulement'],
+            ] as const
+          ).map(([value, label]) => ({
+            label,
+            type: 'radio' as const,
+            checked: settings.language === value,
+            click: () => update((s) => (s.language = value)),
+          })),
+        },
         { label: 'Clé API Groq…', click: openKeysWindow },
         { type: 'separator' },
         {
