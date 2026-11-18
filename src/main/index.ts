@@ -16,9 +16,10 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 let onKeysChanged: () => void = () => {};
 // Relancer l'app avec --keys ouvre la fenêtre de saisie de clé dans l'instance déjà active.
 app.on('second-instance', (_e, argv) => {
+  // Raccourci du bureau ou --history : l'app tourne déjà, on ouvre sa fenêtre principale (l'historique).
   if (argv.includes('--keys')) openKeysWindow();
-  if (argv.includes('--history')) openHistoryWindow();
-  if (argv.includes('--key-from-clipboard')) void saveGroqKeyFromClipboard();
+  else if (argv.includes('--key-from-clipboard')) return void saveGroqKeyFromClipboard();
+  else openHistoryWindow();
 });
 
 // Lit la clé dans le presse-papiers côté processus principal, la chiffre, puis vide le presse-papiers.
@@ -84,6 +85,7 @@ function openKeysWindow(): void {
     resizable: false,
     autoHideMenuBar: true,
     title: 'murmure : clé API',
+    icon: windowIcon(),
     alwaysOnTop: true, // sinon elle s'ouvre souvent derrière la fenêtre active
     webPreferences: { preload: join(__dirname, '../preload/index.js') },
   });
@@ -105,6 +107,7 @@ function openHistoryWindow(): void {
     minHeight: 360,
     autoHideMenuBar: true,
     title: 'murmure : historique',
+    icon: windowIcon(),
     show: false,
     webPreferences: { preload: join(__dirname, '../preload/index.js') },
   });
@@ -116,20 +119,12 @@ function openHistoryWindow(): void {
   loadPage(historyWin, 'history');
 }
 
-// Icône de zone de notification dessinée en code (pas d'asset externe) : un disque de la couleur d'accent.
-function trayIcon(): Electron.NativeImage {
-  const size = 16;
-  const buf = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x - 7.5, y - 7.5);
-      const i = (y * size + x) * 4;
-      const alpha = d <= 6.5 ? 255 : d <= 7.5 ? Math.round((7.5 - d) * 255) : 0;
-      buf.set([0xd8, 0x4f, 0x3b, alpha], i); // BGRA
-    }
-  }
-  return nativeImage.createFromBitmap(buf, { width: size, height: size });
+// Icônes générées depuis resources/logo.svg (scripts/make-icons.cjs).
+function resource(name: string): string {
+  return app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'resources', name);
 }
+const windowIcon = () => resource('icon.ico');
+const trayIcon = () => nativeImage.createFromPath(resource('tray.png')); // tray@2x.png pris en charge sur écran HiDPI
 
 app.whenReady().then(() => {
   const dataDir = app.getPath('userData');
@@ -165,9 +160,10 @@ app.whenReady().then(() => {
   // Démarrage avec Windows : murmure tourne en permanence dans la zone de notification.
   function applyAutostart(): void {
     app.setLoginItemSettings(
+      // --hidden : au démarrage de Windows, l'app reste discrète dans la zone de notification.
       app.isPackaged
-        ? { openAtLogin: settings.launchAtStartup, name: 'murmure' }
-        : { openAtLogin: settings.launchAtStartup, name: 'murmure', path: process.execPath, args: [app.getAppPath()] },
+        ? { openAtLogin: settings.launchAtStartup, name: 'murmure', args: ['--hidden'] }
+        : { openAtLogin: settings.launchAtStartup, name: 'murmure', path: process.execPath, args: [app.getAppPath(), '--hidden'] },
     );
   }
   applyAutostart();
@@ -321,6 +317,8 @@ app.whenReady().then(() => {
     local.stop();
   });
   log('app.ready', { version: app.getVersion(), stt: stt().primary.id, key: settings.dictateKey });
+  // Lancée à la main (raccourci du bureau, menu Démarrer) : on montre la fenêtre principale.
+  if (!process.argv.includes('--hidden')) openHistoryWindow();
 });
 
 // L'app vit dans la zone de notification : fermer une fenêtre ne la quitte pas.
